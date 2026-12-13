@@ -34,6 +34,10 @@ import openfl.display.BitmapData;
 import openfl.geom.Rectangle;
 import states.PlayState;
 import util.GroundPieceDefinition;
+import sys.io.File;
+import sys.FileSystem;
+import flixel.addons.display.FlxBackdrop;
+import flixel.graphics.FlxGraphic.fromAssetKey;
 
 class LevelEditorState extends FlxState
 {
@@ -57,6 +61,7 @@ class LevelEditorState extends FlxState
 
     var groundpieceLibrary:GroundPieceLibrary;
     var musicLibrary:MusicLibrary;
+    var backgroundLibrary:BackgroundLibrary;
 
     var history:EditorHistory;
 
@@ -72,6 +77,8 @@ class LevelEditorState extends FlxState
     var selectedPieceIndex:Int = 0;
     var selectedPlacementIndex:Int = -1;
     var selectedMusicIndex:Int = 0;
+    var selectedWeatherIndex:Int = 0;
+    var selectedBackgroundIndex:Int = 0;
 
     var draggingPiece:Bool = false;
     var draggingPlayer:Bool = false;
@@ -126,14 +133,21 @@ class LevelEditorState extends FlxState
     var objectTabBackground:FlxSprite;
 
     var musicLabel:FlxText;
+    var weatherLabel:FlxText;
+    var backgroundLabel:FlxText;
 
     var levelName:String = "";
     var levelAuthor:String = "";
+    var levelWeather:String = "";
+
+    var backgroundImage:String = "";
 
     var gradientTopInput:FlxInputText;
     var gradientBottomInput:FlxInputText;
     var levelNameInput:FlxInputText;
     var levelAuthorInput:FlxInputText;
+
+    var editorBackdrop:FlxBackdrop;
 
     public function new(levelAssetPath:String, savePath:String, ?initialJson:String, ?existingHistory:EditorHistory, ?currentFilePath:String)
     {
@@ -159,6 +173,7 @@ class LevelEditorState extends FlxState
         groundpieceLibrary = GroundPieceLibrary.load("assets/data/groundpieces.json");
         musicLibrary = MusicLibrary.load("assets/data/music.json");
         objectLibrary = LevelObjectLibrary.load("assets/data/objects.json");
+        backgroundLibrary = BackgroundLibrary.load("assets/data/backgrounds.json");
 
         var json = initialJson != null ? initialJson : Assets.getText(levelAssetPath);
 
@@ -171,6 +186,15 @@ class LevelEditorState extends FlxState
         }
 
         selectedMusicIndex = musicLibrary.findOrAdd(document.music);
+        selectedBackgroundIndex = backgroundLibrary.findOrAdd(document.backgroundImage);
+
+        if (document.backgroundImage != null && document.backgroundImage != "")
+		{
+			backgroundImage = document.getBackground();
+			editorBackdrop = new FlxBackdrop(backgroundImage, XY, 0, 0);
+		    editorBackdrop.scrollFactor.set(0.5, 0.5);
+		    add(editorBackdrop);
+		}
 
         terrain = new TerrainManager(document.width, document.height);
 
@@ -357,6 +381,16 @@ class LevelEditorState extends FlxState
         if (FlxG.keys.justPressed.PAGEDOWN)
         {
             cycleMusic(1);
+        }
+
+        if (FlxG.keys.justPressed.NUMPADEIGHT)
+        {
+            cycleWeather(-1, 2);
+        }
+
+        if (FlxG.keys.justPressed.NUMPADFIVE)
+        {
+            cycleWeather(1, 2);
         }
 
         if (FlxG.keys.justPressed.O)
@@ -1016,7 +1050,20 @@ class LevelEditorState extends FlxState
         }
     }
 
-    function cycleMusic(direction:Int)
+    function cycleWeather(direction:Int, particleTypes:Int)
+    {
+        selectedWeatherIndex += direction;
+        if (selectedWeatherIndex > particleTypes)
+        {
+            selectedWeatherIndex = 0;
+        }
+        if (selectedWeatherIndex < 0)
+        {
+            selectedWeatherIndex = particleTypes;
+        }
+    }
+
+        function cycleMusic(direction:Int)
     {
         var count = musicLibrary.tracks.length;
 
@@ -1044,6 +1091,34 @@ class LevelEditorState extends FlxState
         commitEdit(false);
     }
 
+    function cycleBackground(direction:Int)
+    {
+        var count = backgroundLibrary.backgroundImages.length;
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        selectedBackgroundIndex += direction;
+
+        if (selectedBackgroundIndex < 0)
+        {
+            selectedBackgroundIndex = count - 1;
+        }
+
+        if (selectedBackgroundIndex >= count)
+        {
+            selectedBackgroundIndex = 0;
+        }
+
+        document.backgroundImage = backgroundLibrary.backgroundImages[selectedBackgroundIndex].asset;
+
+        previewBackground();
+
+        commitEdit(false);
+    }
+
     function previewMusic()
     {
         if (document.music == null || document.music == "")
@@ -1057,6 +1132,32 @@ class LevelEditorState extends FlxState
         }
 
         FlxG.sound.playMusic(document.music, 1, true);
+    }
+
+    function previewBackground()
+    {
+        if (document.backgroundImage == null || document.backgroundImage == "")
+        {
+            if (editorBackdrop != null)
+            {
+                remove(editorBackdrop, true);
+                editorBackdrop = null;
+            }
+
+            return;
+        }
+
+        if (editorBackdrop != null)
+        {
+            editorBackdrop.loadGraphic(document.backgroundImage);
+        }
+        else
+        {
+            editorBackdrop = new FlxBackdrop(document.backgroundImage, XY, 0, 0);
+            editorBackdrop.scrollFactor.set(0.5, 0.5);
+            insert(1, editorBackdrop);
+            add(editorBackdrop);
+        }
     }
 
     function rebuildTerrain()
@@ -1258,6 +1359,43 @@ class LevelEditorState extends FlxState
             var author = loadedDocument.getAuthor();
             levelAuthor = author;
 
+            var weather = loadedDocument.getWeather();
+            levelWeather = weather;
+
+            var background = loadedDocument.getBackground();
+            backgroundImage = background;
+
+            if (backgroundImage != null && backgroundImage != "")
+            {
+                if (editorBackdrop != null)
+                {
+                    editorBackdrop.loadGraphic(backgroundImage);
+                }
+                if (editorBackdrop == null)
+                {
+                    backgroundImage = loadedDocument.getBackground();
+			        editorBackdrop = new FlxBackdrop(backgroundImage, XY, 0, 0);
+		            editorBackdrop.scrollFactor.set(0.5, 0.5);
+                    insert(1, editorBackdrop);
+		            add(editorBackdrop);
+                }
+            }
+
+            if (levelWeather == "Snow")
+            {
+            selectedWeatherIndex = 1;
+            }
+            else if (levelWeather == "Rain")
+            {
+            selectedWeatherIndex = 2;
+            }
+            else
+            {
+            selectedWeatherIndex = 0;
+            }
+            
+            updateWeatherLabel();
+
             if (loadedDocument.width < 1 || loadedDocument.height < 1)
             {
                 throw "Invalid level dimensions!";
@@ -1364,6 +1502,8 @@ class LevelEditorState extends FlxState
         {
             document.setName(levelName);
             document.setAuthor(levelAuthor);
+            document.setWeather(levelWeather);
+            document.setBackground(backgroundImage);
 
             var json = document.toJson();
 
@@ -1462,6 +1602,9 @@ class LevelEditorState extends FlxState
         addActionButton("H-", 228, 4, 34, 30, "heightMinus");
         addActionButton("H+", 265, 4, 34, 30, "heightPlus");
 
+        addActionButton("<", 154, 40, 24, 24, "backgroundPrevious");
+        addActionButton(">", 285, 40, 24, 24, "backgroundNext");
+
         groundTabBackground = addActionButton("Ground Pieces", sidebarX + 7, 7, 100, 30, "tabGround");
         objectTabBackground = addActionButton("Objects", sidebarX + 110, 7, 99, 30, "tabObjects");
 
@@ -1471,12 +1614,29 @@ class LevelEditorState extends FlxState
         addActionButton("<", sidebarX + 8, FlxG.height - 143, 30, 25, "musicPrevious");
         addActionButton(">", sidebarX + 178, FlxG.height - 143, 30, 25, "musicNext");
 
+        addActionButton("<", sidebarX + 8, FlxG.height - 215, 30, 25, "weatherPrevious");
+        addActionButton(">", sidebarX + 178, FlxG.height - 215, 30, 25, "weatherNext");
+
         musicLabel = new FlxText(sidebarX + 42, FlxG.height - 140, 132, "", 14);
         musicLabel.font = "assets/fonts/Arimo-Regular.ttf";
         musicLabel.alignment = "center";
         musicLabel.antialiasing = true;
         musicLabel.setBorderStyle(OUTLINE, 0xFF000000, 1);
         addFixedSprite(musicLabel);
+
+        backgroundLabel = new FlxText(170, 40, 132, "", 14);
+        backgroundLabel.font = "assets/fonts/Arimo-Regular.ttf";
+        backgroundLabel.alignment = "center";
+        backgroundLabel.antialiasing = true;
+        backgroundLabel.setBorderStyle(OUTLINE, 0xFF000000, 1);
+        addFixedSprite(backgroundLabel);
+
+        weatherLabel = new FlxText(sidebarX + 42, FlxG.height - 215, 132, "", 14);
+        weatherLabel.font = "assets/fonts/Arimo-Regular.ttf";
+        weatherLabel.alignment = "center";
+        weatherLabel.antialiasing = true;
+        weatherLabel.setBorderStyle(OUTLINE, 0xFF000000, 1);
+        addFixedSprite(weatherLabel);
 
         createGradientInputs();
 
@@ -1497,8 +1657,27 @@ class LevelEditorState extends FlxState
         x += 59;
         addActionButton("Delete", x, buttonY, 60, 40, "delete");
 
+        if (document.levelWeather == "None")
+        {
+            selectedWeatherIndex = 0;
+        }
+        else if (document.levelWeather == "Snow")
+        {
+            selectedWeatherIndex = 1;
+        }
+        else if (document.levelWeather == "Rain")
+        {
+            selectedWeatherIndex = 2;
+        }
+        else
+        {
+            selectedWeatherIndex = 0;
+        } 
+
         updatePaletteTabs();
         updateMusicLabel();
+        updateBackgroundLabel();
+        updateWeatherLabel();
         updateToolButtons();
     }
 
@@ -1751,6 +1930,22 @@ class LevelEditorState extends FlxState
             case "musicNext":
                 cycleMusic(1);
                 updateMusicLabel();
+
+            case "weatherPrevious":
+                cycleWeather(-1, 2);
+                updateWeatherLabel();
+
+            case "weatherNext":
+                cycleWeather(1, 2);
+                updateWeatherLabel();
+
+            case "backgroundPrevious":
+                cycleBackground(-1);
+                updateBackgroundLabel();
+
+            case "backgroundNext":
+                cycleBackground(1);
+                updateBackgroundLabel();
         }
     }
 
@@ -1763,6 +1958,39 @@ class LevelEditorState extends FlxState
         }
 
         musicLabel.text = musicLibrary.tracks[selectedMusicIndex].name;
+    }
+
+    function updateBackgroundLabel()
+    {
+        if (backgroundLibrary.backgroundImages.length == 0)
+        {
+            backgroundLabel.text = "No Background";
+            return;
+        }
+
+        backgroundLabel.text = backgroundLibrary.backgroundImages[selectedBackgroundIndex].name;
+    }
+
+    function updateWeatherLabel()
+    {
+
+    if (selectedWeatherIndex == 0)
+    {
+        levelWeather = "None";
+        weatherLabel.text = "None";
+    }
+    if (selectedWeatherIndex == 1)
+    {
+        levelWeather = "Snow";
+        weatherLabel.text = "Snow";
+    }
+    if (selectedWeatherIndex == 2)
+    {
+        levelWeather = "Rain";
+        weatherLabel.text = "Rain";
+    } 
+    document.setWeather(levelWeather);
+    
     }
 
     function handleGUIInput():Bool

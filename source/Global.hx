@@ -26,11 +26,14 @@ class Global
     public static var PS:PlayState;
     public static var levelAuthor:String = "";
     public static var levelName:String = "";
+    public static var levelWeather:String = "";
     public static var levels:Array<String>;
     public static var currentLevel:Int = 0;
     public static var restart:Bool = false;
 
     public static var currentSong:String = "";
+
+    public static var currentBackground:String = "";
 
     public static function loadLevels()
     {

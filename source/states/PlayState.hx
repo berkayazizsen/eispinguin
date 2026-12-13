@@ -17,6 +17,10 @@
 
 package states;
 
+import flixel.system.FlxAssets.FlxGraphicAsset;
+import lime.math.Vector2;
+import flixel.graphics.FlxGraphic;
+import flixel.effects.particles.FlxParticle;
 import states.substates.LevelIntro;
 import characters.Player;
 import collision.GroundPiece;
@@ -37,6 +41,9 @@ import objects.Goal;
 import objects.Hazard;
 import openfl.Assets;
 import util.GroundPieceDefinition;
+import flixel.effects.particles.FlxEmitter.FlxTypedEmitter;
+import flixel.graphics.FlxGraphic.fromAssetKey;
+import flixel.addons.display.FlxBackdrop;
 
 class PlayState extends FlxState
 {
@@ -53,10 +60,20 @@ class PlayState extends FlxState
 	public var editorHistory:Null<editor.EditorHistory>;
 	public var editorPlaytest:Bool = false;
 	public var editorCurrentFilePath:Null<String>;
+	public var particleEmitter:FlxTypedEmitter<FlxParticle>;
+	public var particleTexture:FlxGraphic;
+	public var particleFrequency:Float;
+	public var minParticleVelocityX:Float;
+	public var minParticleVelocityY:Float;
+	public var maxParticleVelocityX:Float;
+	public var maxParticleVelocityY:Float;
+	public var particleQuantity:Int;
+	public var backgroundImage:FlxGraphicAsset;
 
 	var levelPath:String;
 
 	var levelGradient:FlxSprite;
+
 
 	public function new(?levelPath:String, ?playtestJson:String, ?editorLevelPath:String, ?editorSavePath:String, ?editorHistory:EditorHistory, ?editorCurrentFilePath:String)
 	{
@@ -74,6 +91,7 @@ class PlayState extends FlxState
 		this.editorPlaytest = playtestJson != null;
 
 		this.levelPath = levelPath == null ? Global.levels[Global.currentLevel] : levelPath;
+
 	}
 
 	override public function create()
@@ -100,12 +118,60 @@ class PlayState extends FlxState
 
 		addLevelGradient(document);
 
+        if (document.backgroundImage != null && document.backgroundImage != "")
+		{
+			backgroundImage = fromAssetKey(document.backgroundImage, false, true);	
+			var backdrop = new FlxBackdrop(backgroundImage, XY, 0, 0);
+		    backdrop.scrollFactor.set(0.5, 0.5);
+		    add(backdrop);
+		}
+
+
+
 		terrain.addPieces(pieces);
 		add(terrain.sprite);
 
 		terrainPhysics = new TerrainPhysics(terrain);
 
 		entities = new FlxTypedGroup<FlxObject>();
+
+		if (Global.levelWeather == "Rain" || Global.levelWeather == "Snow")
+		{
+		 if (Global.levelWeather == "Rain")
+		 {
+			particleTexture = fromAssetKey("assets/images/particles/rain.png",false, true);
+			particleFrequency = 0.01;
+			maxParticleVelocityX = 100;
+			minParticleVelocityX = 50;		
+			minParticleVelocityY = 150;
+			maxParticleVelocityY = 300;
+			particleQuantity = 300;
+		 }
+		 else if (Global.levelWeather == "Snow")
+		 {
+			particleTexture = fromAssetKey("assets/images/particles/snow.png",false, true);
+			particleFrequency = 0.08;
+			maxParticleVelocityX = -10;
+			minParticleVelocityX = 20;		
+			minParticleVelocityY = 50;
+			maxParticleVelocityY = 150;
+			particleQuantity = 100;
+		 } 
+         if (particleTexture != null)
+		 {
+		 particleEmitter = new FlxTypedEmitter(0, -10, 400);
+         particleEmitter.width = FlxG.width * 2.0;
+         particleEmitter.launchMode = SQUARE;
+         particleEmitter.velocity.set(minParticleVelocityX, minParticleVelocityY, maxParticleVelocityX, maxParticleVelocityY);
+         particleEmitter.lifespan.set(30.0, 40.0);
+         add(particleEmitter);
+
+         particleEmitter.loadParticles(particleTexture, particleQuantity, 16, false, false);
+         particleEmitter.start(false, particleFrequency);
+		 }
+	    }
+
+
 
 		for (placement in document.objects)
 		{
@@ -116,8 +182,11 @@ class PlayState extends FlxState
 				case "goal":
 					entities.add(new Goal(placement.x + 33, placement.y + 33));
 
-				case "hazard":
-				    entities.add(new Hazard(placement.x, placement.y));
+				case "big_hazard":
+				    entities.add(new Hazard(placement.x, placement.y, 64, 64, "assets/images/objects/hazard/bighazard.png"));
+
+				case "small_hazard":
+				    entities.add(new Hazard(placement.x, placement.y, 32, 32, "assets/images/objects/hazard/smallhazard.png"));
 
 				default:
 					trace("Object unimplemented: " + placement.id);
@@ -157,6 +226,11 @@ class PlayState extends FlxState
 			return;
 		}
 
+		if (particleEmitter != null)
+		{
+			particleEmitter.x = FlxG.camera.scroll.x;
+		}
+		
 		FlxG.overlap(player, entities, collideEntities);
 	}
 

@@ -17,6 +17,8 @@
 
 package editor;
 
+import lime.graphics.opengl.GLVertexArrayObject;
+import states.PlayState;
 import haxe.Json;
 
 class LevelPiecePlacement
@@ -54,17 +56,22 @@ class LevelDocument
 
     public var levelName:String = "";
     public var levelAuthor = "";
+    public var levelWeather:String = "";
 
     public var playerX:Float = 64;
     public var playerY:Float = 64;
 
     public var music:String = "";
 
+    public var backgroundImage:String = "";
+
     public var gradientTop:String = "0x8080FF";
     public var gradientBottom:String = "0xFFFFFF";
 
     public var pieces:Array<LevelPiecePlacement> = [];
     public var objects:Array<ObjectPlacement> = [];
+
+    
 
     public function new(width:Int, height:Int)
     {
@@ -78,6 +85,7 @@ class LevelDocument
         var document = new LevelDocument(Std.int(root.width), Std.int(root.height));
         var name = Reflect.field(root, "levelName");
         var author = Reflect.field(root, "levelAuthor");
+        var weather = Reflect.field(root, "levelWeather");
         var player = Reflect.field(root, "player");
 
 
@@ -91,6 +99,17 @@ class LevelDocument
         {
             document.levelAuthor = "Unknown";
             Global.levelAuthor = document.levelAuthor;
+        }
+
+        if (weather != null)
+        {
+            document.levelWeather = weather;
+            Global.levelWeather = document.levelWeather;
+        }
+        else
+        {
+            document.levelWeather = "None";
+            Global.levelWeather = document.levelWeather;
         }
 
         if (name != null)
@@ -109,6 +128,13 @@ class LevelDocument
         if (music != null) 
         {
             document.music = Std.string(music);
+        }
+
+        var backgroundImage:String = Reflect.field(root, "background");
+
+        if (backgroundImage != null)
+        {
+            document.backgroundImage = Std.string(backgroundImage);
         }
 
         var gradientTop:Dynamic = Reflect.field(root, "gradientTop");
@@ -166,7 +192,7 @@ class LevelDocument
             objectData.push({id: object.id, x: object.x, y: object.y});
         }
 
-        return Json.stringify({width: width, height: height, levelName: levelName, levelAuthor: levelAuthor, player: {x: playerX, y: playerY}, music: music, pieces: pieceData, objects: objectData, gradientTop: gradientTop, gradientBottom: gradientBottom}, null, "  ");
+        return Json.stringify({width: width, height: height, levelName: levelName, levelAuthor: levelAuthor, levelWeather: levelWeather, player: {x: playerX, y: playerY}, music: music, background: backgroundImage, pieces: pieceData, objects: objectData, gradientTop: gradientTop, gradientBottom: gradientBottom}, null, "  ");
     }
 
     public function getName() {
@@ -179,6 +205,22 @@ class LevelDocument
 
     public function setAuthor(author: String) {
         levelAuthor = author;
+    }
+
+    public function getWeather() {
+        return levelWeather;
+    }
+
+    public function setWeather(weather: String) {
+        levelWeather =  weather;
+    }
+
+    public function getBackground() {
+        return backgroundImage;
+    }
+
+    public function setBackground(background: String) {
+        backgroundImage = background;
     }
 
 }
